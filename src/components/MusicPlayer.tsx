@@ -7,24 +7,28 @@ import { proposalContent } from "@/data/proposalContent";
 import { LUXURY_EASE } from "@/lib/motion";
 
 /**
- * Optional, manual-start romantic piano player.
+ * Optional, manual-start romantic orchestra & piano player.
  * Never autoplays. Supports a custom MP3 URL in proposalContent.music.audioUrl,
- * or gracefully synthesizes a gentle ambient piano progression via Web Audio API.
+ * or synthesizes a warm, lush soft string-orchestra & piano score via Web Audio API.
  */
 export const MusicPlayer: React.FC = () => {
   const { music } = proposalContent;
   const [isPlaying, setIsPlaying] = useState(false);
-  const [volume, setVolume] = useState(music.defaultVolume);
+  const [volume, setVolume] = useState(music.defaultVolume ?? 0.65);
   const [showControls, setShowControls] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
   const timerRef = useRef<number | null>(null);
+  const isPlayingRef = useRef(false);
 
   const hasExternalAudio = Boolean(music.audioUrl && music.audioUrl.trim() !== "");
 
-  // Clean up audio resources on unmount
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
@@ -39,85 +43,156 @@ export const MusicPlayer: React.FC = () => {
     };
   }, []);
 
-  // Update volume smoothly
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.volume = volume;
     }
     if (masterGainRef.current && ctxRef.current && isPlaying) {
       masterGainRef.current.gain.setTargetAtTime(
-        volume * 0.22,
+        Math.max(volume * 0.6, 0.001),
         ctxRef.current.currentTime,
         0.15
       );
     }
   }, [volume, isPlaying]);
 
-  const startAmbientPiano = () => {
+  const startOrchestra = () => {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext })
         .webkitAudioContext;
+
     if (!ctxRef.current) {
       ctxRef.current = new AudioCtx();
     }
     const ctx = ctxRef.current;
     if (ctx.state === "suspended") {
-      ctx.resume();
+      void ctx.resume();
     }
 
+    // Master gain + warm low-pass filter for silky orchestral strings
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    master.gain.setValueAtTime(0.001, ctx.currentTime);
     master.gain.exponentialRampToValueAtTime(
-      Math.max(volume * 0.22, 0.01),
-      ctx.currentTime + 1.4
+      Math.max(volume * 0.6, 0.05),
+      ctx.currentTime + 1.2
     );
+
+    const warmthFilter = ctx.createBiquadFilter();
+    warmthFilter.type = "lowpass";
+    warmthFilter.frequency.setValueAtTime(1850, ctx.currentTime);
+    warmthFilter.Q.setValueAtTime(0.6, ctx.currentTime);
+
+    // Subtle stereo-feel delay echo for concert-hall depth
+    const delay = ctx.createDelay(1.0);
+    delay.delayTime.setValueAtTime(0.36, ctx.currentTime);
+    const delayFeedback = ctx.createGain();
+    delayFeedback.gain.setValueAtTime(0.28, ctx.currentTime);
+    const delayWet = ctx.createGain();
+    delayWet.gain.setValueAtTime(0.32, ctx.currentTime);
+
+    warmthFilter.connect(master);
+    warmthFilter.connect(delay);
+    delay.connect(delayFeedback);
+    delayFeedback.connect(delay);
+    delay.connect(delayWet);
+    delayWet.connect(master);
+
     master.connect(ctx.destination);
     masterGainRef.current = master;
 
-    // Gentle romantic progression: Fmaj9 -> Dm9 -> Bbmaj7 -> C6
-    const chords = [
-      [174.61, 261.63, 329.63, 392.0],
-      [146.83, 220.0, 261.63, 329.63],
-      [116.54, 174.61, 220.0, 293.66],
-      [130.81, 196.0, 261.63, 329.63],
+    // Romantic orchestral progression: Fmaj9 -> Dm9 -> Bbmaj7 -> C6sus4
+    const score = [
+      {
+        bass: 87.31, // F2
+        strings: [174.61, 220.0, 261.63, 329.63, 392.0], // F3 A3 C4 E4 G4
+        melody: [523.25, 440.0, 392.0, 440.0], // C5 A4 G4 A4
+      },
+      {
+        bass: 73.42, // D2
+        strings: [146.83, 220.0, 261.63, 329.63, 349.23], // D3 A3 C4 E4 F4
+        melody: [440.0, 349.23, 329.63, 392.0], // A4 F4 E4 G4
+      },
+      {
+        bass: 116.54, // Bb2
+        strings: [174.61, 233.08, 293.66, 349.23, 440.0], // F3 Bb3 D4 F4 A4
+        melody: [587.33, 523.25, 440.0, 392.0], // D5 C5 A4 G4
+      },
+      {
+        bass: 130.81, // C3
+        strings: [196.0, 261.63, 293.66, 329.63, 392.0], // G3 C4 D4 E4 G4
+        melody: [523.25, 440.0, 392.0, 329.63], // C5 A4 G4 E4
+      },
     ];
-    let step = 0;
 
-    const playChord = () => {
-      if (!ctxRef.current || !masterGainRef.current) return;
+    let bar = 0;
+
+    const playBar = () => {
+      if (!ctxRef.current || !isPlayingRef.current) return;
       const now = ctxRef.current.currentTime;
-      const notes = chords[step % chords.length];
-      step += 1;
+      const current = score[bar % score.length];
+      bar += 1;
 
-      notes.forEach((freq, idx) => {
-        const osc = ctxRef.current!.createOscillator();
-        const noteGain = ctxRef.current!.createGain();
-        osc.type = idx === 0 ? "sine" : "triangle";
-        osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+      // 1. Warm Cello / Contrabass foundation
+      const bassOsc = ctx.createOscillator();
+      const bassGain = ctx.createGain();
+      bassOsc.type = "triangle";
+      bassOsc.frequency.setValueAtTime(current.bass, now);
+      bassGain.gain.setValueAtTime(0.001, now);
+      bassGain.gain.linearRampToValueAtTime(0.28, now + 0.9);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 4.3);
+      bassOsc.connect(bassGain);
+      bassGain.connect(warmthFilter);
+      bassOsc.start(now);
+      bassOsc.stop(now + 4.4);
 
-        noteGain.gain.setValueAtTime(0.0001, now + idx * 0.16);
-        noteGain.gain.exponentialRampToValueAtTime(
-          0.18 / (idx + 1),
-          now + idx * 0.16 + 0.12
-        );
-        noteGain.gain.exponentialRampToValueAtTime(
-          0.0001,
-          now + idx * 0.16 + 3.6
-        );
+      // 2. Lush detuned String Ensemble (violins & violas)
+      current.strings.forEach((freq, idx) => {
+        [-4, 4].forEach((detuneCents) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq, now);
+          osc.detune.setValueAtTime(detuneCents + idx * 0.8, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.032, now + 1.15);
+          gain.gain.setValueAtTime(0.028, now + 2.8);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+
+          osc.connect(gain);
+          gain.connect(warmthFilter);
+          osc.start(now);
+          osc.stop(now + 4.5);
+        });
+      });
+
+      // 3. Soft Solo Piano / Harp Melody
+      current.melody.forEach((noteFreq, i) => {
+        const t = now + 0.25 + i * 0.95;
+        const osc = ctx.createOscillator();
+        const noteGain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(noteFreq, t);
+
+        noteGain.gain.setValueAtTime(0.0001, t);
+        noteGain.gain.linearRampToValueAtTime(0.16, t + 0.06);
+        noteGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
 
         osc.connect(noteGain);
-        noteGain.connect(masterGainRef.current!);
-        osc.start(now + idx * 0.16);
-        osc.stop(now + idx * 0.16 + 3.8);
+        noteGain.connect(warmthFilter);
+        osc.start(t);
+        osc.stop(t + 2.0);
       });
     };
 
-    playChord();
-    timerRef.current = window.setInterval(playChord, 3800);
+    isPlayingRef.current = true;
+    playBar();
+    timerRef.current = window.setInterval(playBar, 4000);
   };
 
-  const stopAmbientPiano = () => {
+  const stopOrchestra = () => {
+    isPlayingRef.current = false;
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
@@ -144,24 +219,24 @@ export const MusicPlayer: React.FC = () => {
           await audioRef.current.play();
           setIsPlaying(true);
         } catch {
-          startAmbientPiano();
           setIsPlaying(true);
+          startOrchestra();
         }
       }
       return;
     }
 
     if (isPlaying) {
-      stopAmbientPiano();
+      stopOrchestra();
       setIsPlaying(false);
     } else {
-      startAmbientPiano();
       setIsPlaying(true);
+      startOrchestra();
     }
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2">
+    <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex items-center gap-2">
       <AnimatePresence>
         {showControls && (
           <motion.div
@@ -169,9 +244,9 @@ export const MusicPlayer: React.FC = () => {
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: 10, scale: 0.95 }}
             transition={{ duration: 0.35, ease: LUXURY_EASE }}
-            className="hidden sm:flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#261820]/90 backdrop-blur-md border border-[#C7A66A]/40 text-[#FAF4EC] shadow-[0_12px_32px_rgba(10,2,5,0.5)]"
+            className="flex items-center gap-2.5 sm:gap-3 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-full bg-[#261820]/95 backdrop-blur-md border border-[#C7A66A]/40 text-[#FAF4EC] shadow-[0_12px_32px_rgba(10,2,5,0.5)]"
           >
-            <div className="pr-2 border-r border-[#C7A66A]/25">
+            <div className="hidden sm:block pr-2 border-r border-[#C7A66A]/25">
               <p className="text-[10px] tracking-[0.18em] uppercase text-[#C7A66A]">
                 {music.trackTitle}
               </p>
@@ -180,7 +255,7 @@ export const MusicPlayer: React.FC = () => {
             <button
               type="button"
               aria-label={volume === 0 ? "Unmute" : "Mute"}
-              onClick={() => setVolume(volume === 0 ? 0.45 : 0)}
+              onClick={() => setVolume(volume === 0 ? 0.65 : 0)}
               className="text-[#C7A66A] hover:text-[#FAF4EC] transition-colors cursor-pointer"
             >
               {volume === 0 ? (
@@ -197,17 +272,17 @@ export const MusicPlayer: React.FC = () => {
               value={volume}
               aria-label="Music volume"
               onChange={(e) => setVolume(parseFloat(e.target.value))}
-              className="w-20 accent-[#C7A66A] cursor-pointer"
+              className="w-16 sm:w-20 accent-[#C7A66A] cursor-pointer"
             />
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="flex items-center rounded-full bg-[#261820]/90 backdrop-blur-md border border-[#C7A66A]/50 shadow-[0_12px_32px_rgba(10,2,5,0.55)] p-1">
+      <div className="flex items-center rounded-full bg-[#261820]/95 backdrop-blur-md border border-[#C7A66A]/50 shadow-[0_12px_32px_rgba(10,2,5,0.55)] p-1">
         <button
           type="button"
           onClick={togglePlay}
-          aria-label={isPlaying ? "Pause ambient piano" : "Play ambient piano"}
+          aria-label={isPlaying ? "Pause romantic orchestra" : "Play romantic orchestra"}
           className="flex items-center gap-2.5 px-3.5 py-2 rounded-full text-[#FAF4EC] hover:bg-[#C7A66A]/15 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C7A66A]"
         >
           {isPlaying ? (
@@ -224,7 +299,7 @@ export const MusicPlayer: React.FC = () => {
           type="button"
           onClick={() => setShowControls((v) => !v)}
           aria-label="Toggle audio controls"
-          className="hidden sm:flex items-center justify-center w-8 h-8 rounded-full text-[#D9AEB7] hover:text-[#FAF4EC] transition-colors cursor-pointer"
+          className="flex items-center justify-center w-8 h-8 rounded-full text-[#D9AEB7] hover:text-[#FAF4EC] transition-colors cursor-pointer"
         >
           <Music className="w-3.5 h-3.5" />
         </button>

@@ -32,7 +32,7 @@ export const proposalContent = {
   },
 
   music: {
-    trackTitle: "Nocturne in Warm Ivory",
+    trackTitle: "Soft Romantic Orchestra",
     artist: "For Zoya",
     /**
      * Optional: Place an MP3 file at public/audio/romantic-piano.mp3 and set
@@ -40,7 +40,7 @@ export const proposalContent = {
      * the player gracefully uses a gentle built-in ambient piano synthesizer.
      */
     audioUrl: "",
-    defaultVolume: 0.45,
+    defaultVolume: 0.65,
   },
 
   intro: {
