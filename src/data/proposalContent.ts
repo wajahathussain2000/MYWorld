@@ -69,7 +69,7 @@ export const proposalContent = {
       {
         id: "memory-01",
         title: "When I Met You for the First Time",
-        date: "5 Nov 2026",
+        date: "5 Dec 2026",
         description:
           "The moment I saw you for the first time, the noise around me faded into quiet. I didn't know yet how deeply you would change my life—only that my heart had suddenly found its favorite place to stay.",
         image: "/images/memory-1.jpg",
@@ -80,7 +80,7 @@ export const proposalContent = {
       {
         id: "memory-02",
         title: "When I Texted You",
-        date: "6 Nov 2026",
+        date: "6 Dec 2026",
         description:
           "Just one message, sent with a quiet hope and a racing heart. Waiting for your reply felt like holding my breath, and watching your name light up my screen made the entire evening feel brighter.",
         image: "/images/memory-2.jpg",
@@ -91,7 +91,7 @@ export const proposalContent = {
       {
         id: "memory-03",
         title: "When We Had Our First Call",
-        date: "9 Nov 2026",
+        date: "9 Dec 2026",
         description:
           "Hearing your voice for the first time felt effortless and familiar, as if my soul had already been waiting to know you. Minutes turned into hours, and I realized I never wanted to hang up.",
         image: "/images/memory-3.jpg",
@@ -163,7 +163,7 @@ export const proposalContent = {
     prompt: "Break the wax seal to read",
     salutation: "To My Dearest Zoya,",
     paragraphs: [
-      "From the very first day I met you on the 5th of November, to that first message the next evening, and the first time I heard your voice on the 9th—every step toward you has felt like my heart finally finding its way home.",
+      "From the very first day I met you on the 5th of December, to that first message the next evening, and the first time I heard your voice on the 9th—every step toward you has felt like my heart finally finding its way home.",
       "I built this little world because ordinary words were never going to be enough to tell you what you mean to me. You have brought a warmth, a peace, and a quiet joy into my life that I never knew existed before you.",
       "I don't just admire who you are today, Zoya—I want to stand beside you through every tomorrow. I want to be the person who protects your smile, listens to your heart, holds your hand through every storm, and celebrates every blessing Allah writes for us.",
       "So today, with all my heart and every sincere intention I hold, I am asking you to walk this life with me—not just for a season, but for all of our days.",
